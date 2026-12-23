@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Meu Espaço — Treino, Rotina & Estudos</title>
+  <!-- Meta tags para experiência de app no iPhone/Safari (PWA-ready) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Meu Espaço" />
+  <meta name="theme-color" content="#722F37" />
+  <!-- Ícone personalizado para a Tela de Início do iPhone -->
+  <link rel="apple-touch-icon" href="icon.jpg" />
+  <link rel="icon" type="image/jpeg" href="icon.jpg" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            bgBase: '#F7F7F7',
+            wine: '#722F37',
+            wineDark: '#5A232A',
+            blush: '#D98A9C',
+            blushSoft: '#F8E8EC',
+            taupe: '#9E8C90',
+            ink: '#2D2426',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F7F7F7;
+      color: #2D2426;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+    .soft-card {
+      background: #FFFFFF;
+      border-radius: 1.25rem;
+      box-shadow: 0 4px 20px -2px rgba(114, 47, 55, 0.06), 0 1px 4px rgba(45, 36, 38, 0.04);
+      border: 1px solid rgba(217, 138, 156, 0.16);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.9; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-fade { animation: fadeIn 0.25s ease-out; }
+    .animate-sheet { animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+    .touch-btn { min-height: 44px; border-radius: 14px; }
+    .touch-btn-lg { min-height: 48px; border-radius: 16px; }
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(217, 138, 156, 0.22);
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .fab-ai {
+      position: fixed;
+      right: 1rem;
+      bottom: calc(82px + max(0.5rem, env(safe-area-inset-bottom)));
+      z-index: 42;
+      min-height: 44px;
+    }
+    .day-snap {
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+    }
+    .day-snap > button { scroll-snap-align: center; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blushSoft selection:text-wine">
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] hidden transition-all duration-300 safe-top">
+    <div id="toastInner" class="bg-wine text-white px-5 py-3 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Modal / Bottom Sheet Único -->
+  <div id="modalOverlay" class="fixed inset-0 bg-ink/45 backdrop-blur-[2px] z-50 hidden items-end sm:items-center justify-center sm:p-4">
+    <div id="modalContent" class="bg-white rounded-t-[28px] sm:rounded-3xl w-full sm:max-w-md px-5 pt-3 pb-6 safe-bottom shadow-2xl border-t sm:border border-blush/20 max-h-[88vh] overflow-y-auto animate-sheet"></div>
+  </div>
+
+  <!-- App Root -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script>
+    const STORAGE_KEY = 'meu_espaco_data_v1';
+    const DAYS = [
+      { key: 'seg', short: 'Seg', full: 'Segunda-feira' },
+      { key: 'ter', short: 'Ter', full: 'Terça-feira' },
+      { key: 'qua', short: 'Qua', full: 'Quarta-feira' },
+      { key: 'qui', short: 'Qui', full: 'Quinta-feira' },
+      { key: 'sex', short: 'Sex', full: 'Sexta-feira' },
+      { key: 'sab', short: 'Sáb', full: 'Sábado' },
+      { key: 'dom', short: 'Dom', full: 'Domingo' }
+    ];
+    const DAY_MAP = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+    const TODAY_KEY = DAY_MAP[new Date().getDay()] || 'seg';
+
+    const CARDIO_TYPES = ['Esteira / Caminhada', 'Corrida', 'Bike', 'Escada', 'Elíptico', 'Dança / Funcional'];
+    const SKIP_REASONS = ['Falta de tempo', 'Cansaço', 'Dor / Desconforto', 'Imprevisto', 'Outro'];
+    const TASK_CATEGORIES = {
+      'Rotina': { bg: '#F8E8EC', text: '#722F37' },
+      'Trabalho': { bg: '#EFE9EA', text: '#4A3D40' },
+      'Faculdade': { bg: '#F3E8FF', text: '#6B21A8' },
+      'Estudos': { bg: '#FCE7F3', text: '#9D174D' },
+      'Saúde': { bg: '#E6F4EA', text: '#1E6B38' },
+      'Pessoal': { bg: '#FEF3C7', text: '#92400E' }
+    };
+    const STUDY_TYPES = ['Questões', 'Videoaula', 'PDF / Leitura', 'Lei seca', 'Flashcards', 'Revisão'];
+
+    function uid() {
+      return 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    const apiKey = "";
+    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    async function callGemini(prompt, systemInstruction = "Você é uma assistente acolhedora, prática, feminina e objetiva. Responda em português do Brasil (pt-BR) de forma direta e organizada.", retries = 2) {
+      const payload = { contents: [{ parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: systemInstruction }] } };
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(GEMINI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error("Resposta vazia da IA");
+          return text;
+        } catch (err) {
+          if (i === retries - 1) throw err;
+          await new Promise(r => setTimeout(r, 800 * Math.pow(2, i)));
+        }
+      }
+    }
+
+    async function callGeminiJSON(prompt, responseSchema, systemInstruction = "Retorne apenas JSON válido em pt-BR.") {
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: { responseMimeType: "application/json", responseSchema }
+      };
+      const res = await fetch(GEMINI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text);
+    }
+
+    async function callGeminiVisionJSON(prompt, base64Data, mimeType, responseSchema, systemInstruction = "Você é uma nutricionista prática e precisa. Retorne apenas JSON válido em pt-BR.") {
+      const payload = {
+        contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: mimeType || "image/jpeg", data: base64Data } }] }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: { responseMimeType: "application/json", responseSchema }
+      };
+      const res = await fetch(GEMINI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text);
+    }
+
+    function getDefaultData() {
+      return {
+        userProfile: {
+          name: 'Meu Nome',
+          photo: '',
+          age: '',
+          height: '',
+          weight: '',
+          goal: 'Consistência nos treinos, alimentação e estudos',
+          bio: 'Um passo leve de cada vez.'
+        },
+        treino: {
+          waterGoalMl: 2500,
+          waterLog: { seg: 2200, ter: 2500, qua: 1800, qui: 2000, sex: 2250, sab: 1750, dom: 1500 },
+          workouts: {
+            seg: {
+              name: 'Inferiores — Glúteos & Posterior',
+              isRest: false,
+              exercises: [
+                { id: 'e1', name: 'Elevação Pélvica', sets: '4', reps: '10-12', weight: 60, status: 'done', reason: '', note: '' },
+                { id: 'e2', name: 'Stiff com Halteres', sets: '4', reps: '10', weight: 20, status: 'done', reason: '', note: '' },
+                { id: 'e3', name: 'Cadeira Flexora', sets: '3', reps: '12', weight: 45, status: 'pending', reason: '', note: '' },
+                { id: 'e4', name: 'Cadeira Abdutora', sets: '3', reps: '15', weight: 50, status: 'pending', reason: '', note: '' },
+              ],
+              cardios: [{ id: 'c1', type: 'Esteira / Caminhada', minutes: 25, status: 'done', reason: '', note: 'Inclinação 8%' }]
+            },
+            ter: {
+              name: 'Superiores — Costas & Bíceps',
+              isRest: false,
+              exercises: [
+                { id: 'e5', name: 'Puxada Alta Aberta', sets: '4', reps: '10-12', weight: 35, status: 'done', reason: '', note: '' },
+                { id: 'e6', name: 'Remada Baixa', sets: '3', reps: '12', weight: 30, status: 'done', reason: '', note: '' },
+                { id: 'e7', name: 'Rosca Direta com Halter', sets: '3', reps: '12', weight: 7, status: 'skipped', reason: 'Falta de tempo', note: 'Tinha compromisso às 19h' },
+              ],
+              cardios: [
+                { id: 'c2', type: 'Escada', minutes: 15, status: 'done', reason: '', note: '' },
+                { id: 'c3', type: 'Bike', minutes: 15, status: 'pending', reason: '', note: 'Opcional leve' }
+              ]
+            },
+            qua: {
+              name: 'Inferiores — Quadríceps',
+              isRest: false,
+              exercises: [
+                { id: 'e8', name: 'Agachamento Livre', sets: '4', reps: '10', weight: 40, status: 'done', reason: '', note: '' },
+                { id: 'e9', name: 'Leg Press 45°', sets: '4', reps: '12', weight: 110, status: 'done', reason: '', note: '' },
+                { id: 'e10', name: 'Cadeira Extensora', sets: '3', reps: '15', weight: 40, status: 'pending', reason: '', note: '' },
+              ],
+              cardios: [{ id: 'c4', type: 'Esteira / Caminhada', minutes: 20, status: 'skipped', reason: 'Cansaço', note: '' }]
+            },
+            qui: {
+              name: 'Superiores — Ombro, Peito & Tríceps',
+              isRest: false,
+              exercises: [
+                { id: 'e11', name: 'Desenvolvimento com Halter', sets: '3', reps: '12', weight: 8, status: 'pending', reason: '', note: '' },
+                { id: 'e12', name: 'Elevação Lateral', sets: '4', reps: '15', weight: 5, status: 'pending', reason: '', note: '' },
+                { id: 'e13', name: 'Tríceps Pulley Corda', sets: '3', reps: '12', weight: 20, status: 'pending', reason: '', note: '' },
+              ],
+              cardios: [{ id: 'c5', type: 'Bike', minutes: 30, status: 'pending', reason: '', note: '' }]
+            },
+            sex: {
+              name: 'Glúteos & Abdômen',
+              isRest: false,
+              exercises: [
+                { id: 'e14', name: 'Agachamento Sumô', sets: '4', reps: '12', weight: 24, status: 'pending', reason: '', note: '' },
+                { id: 'e15', name: 'Glúteo na Polia', sets: '3', reps: '12', weight: 15, status: 'pending', reason: '', note: '' },
+                { id: 'e16', name: 'Prancha Isométrica', sets: '3', reps: '45s', weight: 0, status: 'pending', reason: '', note: '' },
+              ],
+              cardios: [{ id: 'c6', type: 'Corrida', minutes: 20, status: 'pending', reason: '', note: '' }]
+            },
+            sab: {
+              name: 'Cardio Livre & Mobilidade',
+              isRest: false,
+              exercises: [{ id: 'e17', name: 'Alongamento Completo', sets: '1', reps: '15min', weight: 0, status: 'pending', reason: '', note: '' }],
+              cardios: [{ id: 'c7', type: 'Esteira / Caminhada', minutes: 40, status: 'pending', reason: '', note: 'Ao ar livre' }]
+            },
+            dom: { name: 'Dia de descanso', isRest: true, exercises: [], cardios: [] }
+          },
+          weightHistory: {
+            'Elevação Pélvica': [{ date: '08/12', weight: 50 }, { date: '15/12', weight: 56 }, { date: '22/12', weight: 60 }],
+            'Stiff com Halteres': [{ date: '08/12', weight: 16 }, { date: '15/12', weight: 18 }, { date: '22/12', weight: 20 }],
+            'Leg Press 45°': [{ date: '09/12', weight: 95 }, { date: '16/12', weight: 105 }, { date: '22/12', weight: 110 }],
+            'Puxada Alta Aberta': [{ date: '10/12', weight: 30 }, { date: '17/12', weight: 32 }, { date: '22/12', weight: 35 }],
+          },
+          mealsTemplate: [
+            { id: 'm1', name: 'Café da manhã', desc: 'Ovos mexidos, pão integral e café' },
+            { id: 'm2', name: 'Almoço', desc: 'Arroz, feijão, frango grelhado e salada' },
+            { id: 'm3', name: 'Lanche da tarde', desc: 'Iogurte natural, fruta e granola' },
+            { id: 'm4', name: 'Jantar', desc: 'Proteína magra, legumes e batata doce' },
+            { id: 'm5', name: 'Ceia', desc: 'Chá calmante + castanhas ou fruta' },
+          ],
+          mealsLog: {
+            seg: {
+              m1: { status: 'followed', note: '', items: '2 ovos mexidos, 2 fatias de pão integral, café sem açúcar', notWeighed: false, kcal: 320, protein: 18, carbs: 30, fat: 14, expanded: false },
+              m2: { status: 'followed', note: '', items: '120g de frango grelhado, 150g de arroz cozido, 80g de feijão, salada', notWeighed: false, kcal: 465, protein: 42, carbs: 52, fat: 8, expanded: false },
+              m3: { status: 'adapted', note: 'Troquei iogurte por whey', items: '', notWeighed: true, kcal: 0, protein: 0, carbs: 0, fat: 0, expanded: false },
+              m4: { status: 'followed', note: '', items: '', notWeighed: false, kcal: 0, protein: 0, carbs: 0, fat: 0, expanded: false },
+              m5: { status: 'skipped', note: 'Fui dormir cedo', items: '', notWeighed: false, kcal: 0, protein: 0, carbs: 0, fat: 0, expanded: false },
+            }
+          },
+          extrasLog: {
+            seg: [{ id: 'ex1', time: '16:15', desc: 'Brigadeiro pequeno de festa', grams: '20', kcal: 85, protein: 1, carbs: 12, fat: 4 }]
+          },
+          aiWeeklyFeedback: ''
+        },
+        pessoal: {
+          priorities: {
+            seg: [
+              { id: 'p1', text: 'Finalizar resumo de Direito Constitucional', done: true },
+              { id: 'p2', text: 'Resolver 30 questões de Português', done: false },
+              { id: 'p3', text: 'Organizar documentos da faculdade', done: false },
+            ],
+            ter: [
+              { id: 'p4', text: 'Revisar caderno de erros', done: false },
+              { id: 'p5', text: 'Confirmar consulta médica', done: true },
+              { id: 'p6', text: 'Treino de superiores + escada', done: false },
+            ]
+          },
+          tasks: {
+            seg: [
+              { id: 't1', start: '07:00', end: '07:45', title: 'Acordar, skincare e café da manhã', category: 'Rotina', status: 'done', reason: '' },
+              { id: 't2', start: '08:00', end: '12:00', title: 'Estágio / Trabalho', category: 'Trabalho', status: 'done', reason: '' },
+              { id: 't3', start: '13:30', end: '15:30', title: 'Bloco de Estudos: Português', category: 'Estudos', status: 'done', reason: '' },
+              { id: 't4', start: '17:30', end: '18:45', title: 'Academia — Inferiores + Cardio', category: 'Saúde', status: 'pending', reason: '' },
+              { id: 't5', start: '19:30', end: '22:00', title: 'Aula da faculdade', category: 'Faculdade', status: 'pending', reason: '' },
+            ],
+            ter: [
+              { id: 't6', start: '08:00', end: '12:00', title: 'Estágio / Trabalho', category: 'Trabalho', status: 'pending', reason: '' },
+              { id: 't7', start: '14:00', end: '16:00', title: 'Direito + Questões', category: 'Estudos', status: 'pending', reason: '' },
+              { id: 't8', start: '18:00', end: '19:00', title: 'Treino de Superiores', category: 'Saúde', status: 'pending', reason: '' },
+            ]
+          },
+          notes: {
+            seg: 'Lembrar de levar garrafinha de água para a faculdade e comprar protetor solar.',
+            ter: 'Separar look do dia anterior para ganhar tempo de manhã.'
+          },
+          study: {
+            goals: { hoursPerWeek: 15, questionsPerWeek: 200 },
+            subjects: ['Língua Portuguesa', 'Direito', 'Matemática', 'Informática', 'Raciocínio Lógico', 'Redação'],
+            schedule: {
+              seg: ['Língua Portuguesa', 'Direito'], ter: ['Matemática', 'Informática'], qua: ['Língua Portuguesa', 'Raciocínio Lógico'],
+              qui: ['Direito', 'Redação'], sex: ['Informática', 'Matemática'], sab: ['Revisão Geral', 'Redação'], dom: []
+            },
+            sessions: [
+              { id: 's1', day: 'seg', subject: 'Língua Portuguesa', minutes: 90, type: 'Questões', questions: 30, correct: 24, wrong: 6 },
+              { id: 's2', day: 'seg', subject: 'Direito', minutes: 60, type: 'Lei seca', questions: 15, correct: 12, wrong: 3 },
+              { id: 's3', day: 'ter', subject: 'Matemática', minutes: 75, type: 'Videoaula', questions: 20, correct: 13, wrong: 7 },
+              { id: 's4', day: 'qua', subject: 'Informática', minutes: 50, type: 'Flashcards', questions: 25, correct: 22, wrong: 3 },
+              { id: 's5', day: 'qui', subject: 'Raciocínio Lógico', minutes: 60, type: 'Questões', questions: 18, correct: 11, wrong: 7 },
+            ],
+            errors: [
+              { id: 'err1', subject: 'Língua Portuguesa', topic: 'Uso da crase antes de pronomes possessivos femininos', reviewed: false, aiExplanation: '' },
+              { id: 'err2', subject: 'Direito', topic: 'Diferença entre anulação e revogação de ato administrativo', reviewed: true, aiExplanation: '' },
+            ],
+            aiCoachFeedback: ''
+          }
+        }
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.userProfile) parsed.userProfile = getDefaultData().userProfile;
+          return parsed;
+        }
+      } catch (e) {}
+      return getDefaultData();
+    }
+
+    let state = {
+      profile: null,
+      treinoTab: 'hoje',
+      pessoalTab: 'dia',
+      selectedDay: TODAY_KEY,
+      data: loadData(),
+      timer: { mode: 25, secondsLeft: 25 * 60, elapsed: 0, running: false, intervalId: null },
+      restTimer: { active: false, exId: null, exName: '', secondsLeft: 0, total: 0, intervalId: null }
+    };
+
+    function saveData() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
+      const content = document.getElementById('modalContent');
+      const handle = `<div class="w-10 h-1.5 bg-blush/40 rounded-full mx-auto mb-4 sm:hidden"></div>`;
+      content.innerHTML = handle + html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copiado para a área de transferência!'); }
+      catch (e) { showToast('Não foi possível copiar automaticamente.'); }
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatMinutes(min) {
+      const h = Math.floor(min / 60), m = min % 60;
+      if (h === 0) return `${m} min`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${m}min`;
+    }
+
+    function openBackupModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-wine">Backup dos Dados</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine flex items-center justify-center font-bold">×</button>
+        </div>
+        <p class="text-sm text-ink/75 mb-5">Salve uma cópia completa dos seus dois perfis ou restaure quando precisar.</p>
+        <div class="space-y-3">
+          <button onclick="exportBackup()" class="w-full py-3 rounded-2xl bg-wine text-white font-medium hover:bg-wineDark transition">Exportar Backup (.json)</button>
+          <label class="w-full py-3 rounded-2xl bg-blushSoft text-wine font-medium hover:bg-blush/30 transition flex items-center justify-center cursor-pointer">
+            Importar Backup (.json)
+            <input type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
+          </label>
+          <button onclick="resetAllConfirm()" class="w-full py-2.5 rounded-2xl border border-taupe/40 text-taupe text-sm font-medium hover:bg-bgBase transition">Restaurar dados de exemplo</button>
+        </div>
+      `);
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meu-espaco-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado!');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.treino || !parsed.pessoal) throw new Error('inválido');
+          state.data = parsed;
+          saveData(); closeModal(); render(); showToast('Backup restaurado!');
+        } catch (err) { showToast('Arquivo inválido.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAllConfirm() {
+      state.data = getDefaultData();
+      saveData(); closeModal(); render(); showToast('Dados de exemplo restaurados.');
+    }
+
+    function setProfile(p) {
+      state.profile = p;
+      state.selectedDay = TODAY_KEY;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!state.profile) { root.innerHTML = renderProfileSelector(); return; }
+      if (state.profile === 'treino') { root.innerHTML = renderTreinoShell(); return; }
+      root.innerHTML = renderPessoalShell();
+    }
+
+    function ensureUserProfile() {
+      if (!state.data.userProfile) state.data.userProfile = getDefaultData().userProfile;
+      return state.data.userProfile;
+    }
+
+    function renderProfileSelector() {
+      const up = ensureUserProfile();
+      const firstName = (up.name && up.name !== 'Meu Nome') ? up.name.split(' ')[0] : '';
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+      const todayLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+      return `
+        <div class="min-h-screen relative overflow-hidden flex flex-col items-center justify-center p-5 sm:p-8 bg-gradient-to-br from-[#FBF6F7] via-[#F7F3F4] to-[#F3E4E8] animate-fade">
+          <!-- Detalhes decorativos sutis de fundo -->
+          <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blush/20 blur-3xl"></div>
+          <div class="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-wine/10 blur-3xl"></div>
+
+          <div class="relative w-full max-w-md sm:max-w-2xl">
+            <!-- Topo com saudação + card do usuário -->
+            <div class="flex items-center justify-between gap-3 mb-8">
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-blush">${todayLabel}</p>
+                <h1 class="text-2xl sm:text-3xl font-bold text-ink tracking-tight mt-1">
+                  ${greeting}${firstName ? `, <span class="text-wine">${escapeHtml(firstName)}</span>` : ''} ✨
+                </h1>
+              </div>
+              <button onclick="openUserProfileModal()" class="flex items-center gap-2 p-1 pr-3 rounded-full bg-white/90 backdrop-blur border border-blush/30 shadow-sm hover:border-wine/40 transition flex-shrink-0">
+                ${up.photo
+                  ? `<img src="${up.photo}" alt="Foto" class="w-10 h-10 rounded-full object-cover border border-blush/40" />`
+                  : `<div class="w-10 h-10 rounded-full bg-gradient-to-br from-wine to-wineDark text-white flex items-center justify-center text-sm font-bold shadow-inner">${escapeHtml((up.name || 'M').charAt(0).toUpperCase())}</div>`}
+                <div class="text-left hidden sm:block">
+                  <div class="text-xs font-semibold text-wine leading-tight">${escapeHtml(up.name || 'Meu Perfil')}</div>
+                  <div class="text-[10px] text-taupe">Editar perfil</div>
+                </div>
+              </button>
+            </div>
+
+            <p class="text-sm text-ink/65 mb-4 font-medium">Escolha o seu espaço para hoje:</p>
+
+            <!-- Cards dos Perfis com visual premium -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              <!-- Treino & Corpo -->
+              <button onclick="setProfile('treino')" class="group relative overflow-hidden rounded-[26px] p-6 sm:p-7 text-left text-white bg-gradient-to-br from-[#722F37] via-[#63272E] to-[#4A1C22] shadow-[0_14px_34px_-10px_rgba(114,47,55,0.45)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-10px_rgba(114,47,55,0.55)] active:scale-[0.98]">
+                <div class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-blush/20 blur-2xl group-hover:scale-125 transition duration-500"></div>
+                <div class="relative flex items-start justify-between mb-6">
+                  <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur border border-white/20 flex items-center justify-center shadow-inner group-hover:scale-105 transition">
+                    <svg class="w-7 h-7 text-blushSoft" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-semibold tracking-wide text-blushSoft uppercase">Fitness</span>
+                </div>
+                <h2 class="relative text-xl font-bold tracking-tight mb-1.5">Treino & Corpo</h2>
+                <p class="relative text-xs sm:text-sm text-white/75 leading-relaxed mb-5">Séries com check, descanso personalizado, cargas, dieta e água.</p>
+                <div class="relative inline-flex items-center gap-2 text-xs font-semibold text-blushSoft">
+                  <span>Abrir espaço</span>
+                  <span class="group-hover:translate-x-1 transition">→</span>
+                </div>
+              </button>
+
+              <!-- Vida Pessoal & Estudos -->
+              <button onclick="setProfile('pessoal')" class="group relative overflow-hidden rounded-[26px] p-6 sm:p-7 text-left text-ink bg-white/95 backdrop-blur border border-blush/30 shadow-[0_14px_34px_-12px_rgba(114,47,55,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-blush/60 hover:shadow-[0_18px_40px_-12px_rgba(114,47,55,0.22)] active:scale-[0.98]">
+                <div class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-blushSoft blur-2xl group-hover:scale-125 transition duration-500"></div>
+                <div class="relative flex items-start justify-between mb-6">
+                  <div class="w-14 h-14 rounded-2xl bg-blushSoft text-wine flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-blushSoft text-[10px] font-semibold tracking-wide text-wine uppercase">Rotina</span>
+                </div>
+                <h2 class="relative text-xl font-bold tracking-tight text-wine mb-1.5">Vida Pessoal & Estudos</h2>
+                <p class="relative text-xs sm:text-sm text-ink/65 leading-relaxed mb-5">Agenda por horário, Top 3 prioridades, Pomodoro e desempenho.</p>
+                <div class="relative inline-flex items-center gap-2 text-xs font-semibold text-wine">
+                  <span>Abrir espaço</span>
+                  <span class="group-hover:translate-x-1 transition">→</span>
+                </div>
+              </button>
+            </div>
+
+            <!-- Rodapé discreto -->
+            <div class="mt-8 flex items-center justify-center gap-4">
+              <button onclick="openUserProfileModal()" class="text-xs font-medium text-taupe hover:text-wine transition">Editar meu perfil</button>
+              <span class="text-blush/50">•</span>
+              <button onclick="openBackupModal()" class="text-xs font-medium text-taupe hover:text-wine transition">Gerenciar backup</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTopBar(title, subtitle) {
+      const up = ensureUserProfile();
+      return `
+        <header class="sticky top-0 z-30 bg-bgBase/90 backdrop-blur-md border-b border-blush/15 safe-top">
+          <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex items-center gap-2.5">
+              <button onclick="openUserProfileModal()" title="Meu Perfil" class="flex-shrink-0 w-9 h-9 rounded-full overflow-hidden border border-blush/40 bg-blushSoft text-wine flex items-center justify-center text-xs font-bold shadow-sm hover:scale-105 transition">
+                ${up.photo ? `<img src="${up.photo}" alt="Perfil" class="w-full h-full object-cover" />` : escapeHtml((up.name || 'M').charAt(0).toUpperCase())}
+              </button>
+              <div class="min-w-0">
+                <h1 class="text-base sm:text-lg font-semibold text-wine leading-tight truncate">${title}</h1>
+                <p class="text-[11px] text-taupe truncate">${subtitle}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button onclick="openBackupModal()" class="min-h-[38px] px-3 rounded-full bg-white border border-blush/25 text-ink/75 text-xs font-medium hover:text-wine transition">Backup</button>
+              <button onclick="setProfile(null)" class="min-h-[38px] px-3.5 rounded-full bg-blushSoft text-wine text-xs font-semibold hover:bg-blush/30 transition">Trocar perfil</button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function openUserProfileModal() {
+      const up = ensureUserProfile();
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-wine">Meu Perfil</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button>
+        </div>
+        <div class="flex flex-col items-center mb-5">
+          <div class="relative">
+            <div id="profilePhotoPreview" class="w-24 h-24 rounded-full overflow-hidden border-2 border-blush bg-blushSoft text-wine flex items-center justify-center text-3xl font-bold shadow-md">
+              ${up.photo ? `<img src="${up.photo}" alt="Foto" class="w-full h-full object-cover" />` : escapeHtml((up.name || 'M').charAt(0).toUpperCase())}
+            </div>
+            <label class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-wine text-white flex items-center justify-center shadow-lg cursor-pointer hover:bg-wineDark transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+              <input type="file" accept="image/*" class="hidden" onchange="handleProfilePhotoUpload(event)" />
+            </label>
+          </div>
+          ${up.photo ? `<button onclick="removeProfilePhoto()" class="mt-2 text-[11px] text-taupe hover:text-wine underline">Remover foto</button>` : `<p class="mt-2 text-[11px] text-taupe">Toque na câmera para escolher uma foto</p>`}
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-medium text-taupe block mb-1">Nome / Apelido</label>
+            <input id="upName" type="text" value="${escapeHtml(up.name || '')}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm focus:outline-none focus:border-wine" />
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div><label class="text-xs font-medium text-taupe block mb-1">Idade</label><input id="upAge" type="number" value="${escapeHtml(up.age || '')}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /></div>
+            <div><label class="text-xs font-medium text-taupe block mb-1">Altura (cm)</label><input id="upHeight" type="number" value="${escapeHtml(up.height || '')}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /></div>
+            <div><label class="text-xs font-medium text-taupe block mb-1">Peso (kg)</label><input id="upWeight" type="number" step="0.1" value="${escapeHtml(up.weight || '')}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /></div>
+          </div>
+          <div>
+            <label class="text-xs font-medium text-taupe block mb-1">Objetivo principal</label>
+            <input id="upGoal" type="text" value="${escapeHtml(up.goal || '')}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-taupe block mb-1">Frase / Bio</label>
+            <textarea id="upBio" rows="2" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm">${escapeHtml(up.bio || '')}</textarea>
+          </div>
+          <button onclick="saveUserProfile()" class="w-full touch-btn-lg bg-wine text-white font-semibold hover:bg-wineDark transition mt-1">Salvar perfil</button>
+        </div>
+      `);
+    }
+
+    function handleProfilePhotoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const up = ensureUserProfile();
+        up.photo = e.target.result;
+        saveData();
+        const prev = document.getElementById('profilePhotoPreview');
+        if (prev) prev.innerHTML = `<img src="${up.photo}" alt="Foto" class="w-full h-full object-cover" />`;
+        showToast('Foto atualizada!');
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeProfilePhoto() {
+      ensureUserProfile().photo = '';
+      saveData(); openUserProfileModal(); render();
+    }
+
+    function saveUserProfile() {
+      const up = ensureUserProfile();
+      up.name = document.getElementById('upName').value.trim() || 'Meu Nome';
+      up.age = document.getElementById('upAge').value.trim();
+      up.height = document.getElementById('upHeight').value.trim();
+      up.weight = document.getElementById('upWeight').value.trim();
+      up.goal = document.getElementById('upGoal').value.trim();
+      up.bio = document.getElementById('upBio').value.trim();
+      saveData(); closeModal(); render(); showToast('Perfil salvo!');
+    }
+
+    function renderDaySelector(onSelectFn = 'selectDay') {
+      return `
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1 day-snap">
+          ${DAYS.map(d => {
+            const active = state.selectedDay === d.key;
+            const isToday = d.key === TODAY_KEY;
+            return `
+              <button onclick="${onSelectFn}('${d.key}')" class="flex-shrink-0 min-w-[54px] min-h-[50px] px-3.5 py-2 rounded-2xl text-xs font-semibold transition border flex flex-col items-center justify-center ${active ? 'bg-wine text-white border-wine shadow-sm' : 'bg-white text-ink/75 border-blush/20 hover:border-blush'}">
+                <div>${d.short}</div>
+                ${isToday ? `<div class="w-1.5 h-1.5 rounded-full mt-1 ${active ? 'bg-blushSoft' : 'bg-blush'}"></div>` : `<div class="h-1.5 mt-1"></div>`}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function selectDay(key) { state.selectedDay = key; render(); }
+
+    function renderTreinoShell() {
+      const tabs = [
+        { id: 'hoje', label: 'Hoje', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />` },
+        { id: 'cargas', label: 'Cargas', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />` },
+        { id: 'alimentacao', label: 'Dieta', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />` },
+        { id: 'relatorio', label: 'Relatório', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />` },
+        { id: 'config', label: 'Ajustes', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />` },
+      ];
+
+      let content = '';
+      if (state.treinoTab === 'hoje') content = renderTreinoHoje();
+      if (state.treinoTab === 'cargas') content = renderTreinoCargas();
+      if (state.treinoTab === 'alimentacao') content = renderTreinoAlimentacao();
+      if (state.treinoTab === 'relatorio') content = renderTreinoRelatorio();
+      if (state.treinoTab === 'config') content = renderTreinoConfig();
+
+      return `
+        ${renderTopBar('Treino & Corpo', 'Força, cardio e bem-estar')}
+        <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4 pb-44 animate-fade">${content}</main>
+        ${state.restTimer.active ? `
+          <div id="restTimerBar" class="fixed left-4 right-4 bottom-[92px] z-[45] max-w-md mx-auto bg-wine text-white rounded-2xl px-4 py-3 shadow-2xl border border-blush/30 flex items-center justify-between gap-3 animate-sheet" style="margin-bottom: env(safe-area-inset-bottom);">
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] uppercase tracking-wider text-blushSoft font-semibold truncate">Descanso • ${escapeHtml(state.restTimer.exName)}</div>
+              <div class="flex items-baseline gap-2">
+                <span id="restTimerClock" class="text-2xl font-bold tabular-nums">${formatSeconds(state.restTimer.secondsLeft)}</span>
+                <div class="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden">
+                  <div id="restTimerProgress" class="h-full bg-blushSoft rounded-full transition-all duration-1000" style="width:${state.restTimer.total ? Math.round((state.restTimer.secondsLeft / state.restTimer.total) * 100) : 0}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button onclick="adjustRestTimer(-15)" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition">-15</button>
+              <button onclick="adjustRestTimer(15)" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition">+15</button>
+              <button onclick="stopRestTimer()" class="px-3 h-9 rounded-xl bg-blushSoft text-wine text-xs font-bold hover:bg-white transition">Pular</button>
+            </div>
+          </div>
+        ` : ''}
+        <button onclick="openTreinoAskAI()" class="fab-ai px-3.5 py-2 rounded-full bg-wine text-white shadow-lg hover:bg-wineDark active:scale-95 transition flex items-center gap-1.5 text-xs font-semibold">
+          <svg class="w-4 h-4 text-blushSoft" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>
+          IA
+        </button>
+        <nav class="bottom-nav">
+          <div class="max-w-3xl mx-auto flex items-center justify-around px-1 pt-1.5">
+            ${tabs.map(t => {
+              const active = state.treinoTab === t.id;
+              return `
+                <button onclick="state.treinoTab='${t.id}'; render(); window.scrollTo({top:0,behavior:'smooth'});" class="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-2xl transition ${active ? 'text-wine' : 'text-taupe hover:text-ink'}">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.8'}" viewBox="0 0 24 24">${t.icon}</svg>
+                  <span class="text-[11px] font-medium">${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    function renderTreinoHoje() {
+      const w = state.data.treino.workouts[state.selectedDay];
+      const dayInfo = DAYS.find(d => d.key === state.selectedDay);
+      const doneCount = w.exercises.filter(e => e.status === 'done').length;
+      const totalEx = w.exercises.length;
+      const pct = totalEx ? Math.round((doneCount / totalEx) * 100) : 0;
+
+      return `
+        <div class="space-y-5">
+          ${renderDaySelector()}
+          <div class="soft-card p-5">
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-blush">${dayInfo.full}</p>
+                <h2 class="text-xl font-semibold text-ink mt-0.5">${escapeHtml(w.name)}</h2>
+              </div>
+              ${!w.isRest && totalEx > 0 ? `<span class="px-3 py-1 rounded-full bg-blushSoft text-wine text-xs font-semibold">${doneCount}/${totalEx} feitos</span>` : ''}
+            </div>
+            ${!w.isRest && totalEx > 0 ? `<div class="w-full h-2 bg-blushSoft rounded-full overflow-hidden mb-5"><div class="h-full bg-blush rounded-full transition-all duration-300" style="width:${pct}%"></div></div>` : ''}
+            ${w.isRest || totalEx === 0 ? `<div class="text-center py-6 text-taupe text-sm">Dia reservado para descanso e recuperação.</div>` : `
+              <div class="space-y-3">
+                ${w.exercises.map(ex => {
+                  const isDone = ex.status === 'done', isSkip = ex.status === 'skipped';
+                  const setsArr = ensureSetsArray(ex);
+                  const restSec = ex.restSeconds || 60;
+                  const doneSetsCount = setsArr.filter(Boolean).length;
+                  return `
+                    <div class="p-4 rounded-2xl border transition ${isDone ? 'bg-blushSoft/45 border-blush/40' : isSkip ? 'bg-bgBase border-taupe/30' : 'bg-white border-blush/20'}">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="flex-1 min-w-0">
+                          <h3 class="font-semibold text-sm sm:text-base ${isSkip ? 'text-taupe line-through' : 'text-ink'}">${escapeHtml(ex.name)}</h3>
+                          <p class="text-xs text-taupe mt-0.5">${escapeHtml(ex.sets)} séries × ${escapeHtml(ex.reps)} reps • <span class="text-wine font-medium">${doneSetsCount}/${setsArr.length}</span></p>
+                          ${isSkip && ex.reason ? `<p class="text-xs text-taupe mt-1.5 bg-white/80 inline-block px-2.5 py-1 rounded-lg border border-taupe/20">Motivo: <b>${escapeHtml(ex.reason)}</b>${ex.note ? ` — ${escapeHtml(ex.note)}` : ''}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <div class="flex items-center gap-1 bg-bgBase px-2 py-1.5 rounded-xl border border-blush/20" title="Tempo de descanso entre séries">
+                            <input type="number" step="5" min="10" value="${restSec}" onchange="updateExerciseRest('${ex.id}', this.value)" class="w-10 bg-transparent text-right text-xs font-semibold text-wine focus:outline-none" />
+                            <span class="text-[10px] text-taupe">s</span>
+                          </div>
+                          <div class="flex items-center gap-1 bg-bgBase px-2.5 py-1.5 rounded-xl border border-blush/20">
+                            <input type="number" step="0.5" value="${ex.weight}" onchange="updateExerciseWeight('${ex.id}', this.value)" class="w-11 bg-transparent text-right text-sm font-semibold text-wine focus:outline-none" />
+                            <span class="text-[11px] text-taupe">kg</span>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Checks individuais por série -->
+                      <div class="flex flex-wrap gap-2 mt-3">
+                        ${setsArr.map((checked, idx) => `
+                          <button onclick="toggleExerciseSet('${ex.id}', ${idx})" class="min-w-[68px] flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1 ${checked ? 'bg-wine text-white border-wine shadow-sm' : 'bg-bgBase/80 text-ink/70 border-blush/20 hover:border-blush'}">
+                            <span>${checked ? '✓' : '○'}</span> Série ${idx + 1}
+                          </button>
+                        `).join('')}
+                      </div>
+                      <div class="flex items-center gap-2.5 mt-3">
+                        <button onclick="markExerciseDone('${ex.id}')" class="flex-1 touch-btn text-sm font-semibold transition ${isDone ? 'bg-wine text-white' : 'bg-blushSoft text-wine'}">${isDone ? '✓ Feito' : 'Concluir tudo'}</button>
+                        <button onclick="openSkipModal('exercise', '${ex.id}')" class="flex-1 touch-btn text-sm font-semibold transition ${isSkip ? 'bg-taupe text-white' : 'bg-bgBase text-taupe'}">Não fiz</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div><h2 class="text-base font-semibold text-ink">Cardio do Dia</h2><p class="text-xs text-taupe">Registre um ou mais cardios neste dia</p></div>
+              <button onclick="openAddCardioModal()" class="touch-btn px-4 bg-wine text-white text-xs font-semibold hover:bg-wineDark transition whitespace-nowrap">+ Cardio</button>
+            </div>
+            ${w.cardios.length === 0 ? `<p class="text-sm text-taupe text-center py-4">Nenhum cardio cadastrado para ${dayInfo.short}.</p>` : `
+              <div class="space-y-3">
+                ${w.cardios.map(c => {
+                  const isDone = c.status === 'done', isSkip = c.status === 'skipped';
+                  return `
+                    <div class="p-4 rounded-2xl border ${isDone ? 'bg-blushSoft/45 border-blush/40' : isSkip ? 'bg-bgBase border-taupe/30' : 'bg-white border-blush/20'}">
+                      <div class="flex items-center justify-between gap-2">
+                        <div>
+                          <div class="font-semibold text-sm ${isSkip ? 'text-taupe line-through' : 'text-ink'}">${escapeHtml(c.type)}</div>
+                          <div class="text-xs text-taupe">${c.minutes} min ${c.note ? `• ${escapeHtml(c.note)}` : ''}</div>
+                          ${isSkip && c.reason ? `<div class="text-xs text-taupe mt-1">Motivo: <b>${escapeHtml(c.reason)}</b></div>` : ''}
+                        </div>
+                        <button onclick="deleteCardio('${c.id}')" class="text-taupe hover:text-wine text-lg leading-none px-1">×</button>
+                      </div>
+                      <div class="flex gap-2.5 mt-3">
+                        <button onclick="markCardioDone('${c.id}')" class="flex-1 touch-btn text-sm font-semibold transition ${isDone ? 'bg-wine text-white' : 'bg-blushSoft text-wine'}">${isDone ? '✓ Feito' : 'Feito'}</button>
+                        <button onclick="openSkipModal('cardio', '${c.id}')" class="flex-1 touch-btn text-sm font-semibold transition ${isSkip ? 'bg-taupe text-white' : 'bg-bgBase text-taupe'}">Não fiz</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateExerciseWeight(id, val) {
+      const ex = state.data.treino.workouts[state.selectedDay].exercises.find(e => e.id === id);
+      if (ex) { ex.weight = parseFloat(val) || 0; saveData(); }
+    }
+
+    function updateExerciseRest(id, val) {
+      const ex = state.data.treino.workouts[state.selectedDay].exercises.find(e => e.id === id);
+      if (ex) {
+        ex.restSeconds = Math.max(10, parseInt(val, 10) || 60);
+        saveData();
+        showToast(`Descanso de ${ex.restSeconds}s salvo!`);
+      }
+    }
+
+    function ensureSetsArray(ex) {
+      const total = Math.max(1, parseInt(ex.sets, 10) || 1);
+      if (!Array.isArray(ex.completedSets) || ex.completedSets.length !== total) {
+        const old = Array.isArray(ex.completedSets) ? ex.completedSets : [];
+        ex.completedSets = Array.from({ length: total }, (_, i) => ex.status === 'done' ? true : Boolean(old[i]));
+      }
+      return ex.completedSets;
+    }
+
+    function formatSeconds(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function startRestTimer(ex) {
+      stopRestTimer(false);
+      const total = Math.max(10, parseInt(ex.restSeconds, 10) || 60);
+      state.restTimer.active = true;
+      state.restTimer.exId = ex.id;
+      state.restTimer.exName = ex.name;
+      state.restTimer.total = total;
+      state.restTimer.secondsLeft = total;
+      state.restTimer.intervalId = setInterval(() => {
+        state.restTimer.secondsLeft = Math.max(0, state.restTimer.secondsLeft - 1);
+        const clock = document.getElementById('restTimerClock');
+        const bar = document.getElementById('restTimerProgress');
+        if (clock) clock.textContent = formatSeconds(state.restTimer.secondsLeft);
+        if (bar && state.restTimer.total) bar.style.width = `${Math.round((state.restTimer.secondsLeft / state.restTimer.total) * 100)}%`;
+        if (state.restTimer.secondsLeft <= 0) {
+          stopRestTimer(true);
+          if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+          showToast('Descanso finalizado! Bora para a próxima série 💪');
+        }
+      }, 1000);
+      render();
+    }
+
+    function adjustRestTimer(delta) {
+      if (!state.restTimer.active) return;
+      state.restTimer.secondsLeft = Math.max(5, state.restTimer.secondsLeft + delta);
+      state.restTimer.total = Math.max(state.restTimer.total, state.restTimer.secondsLeft);
+      const clock = document.getElementById('restTimerClock');
+      const bar = document.getElementById('restTimerProgress');
+      if (clock) clock.textContent = formatSeconds(state.restTimer.secondsLeft);
+      if (bar && state.restTimer.total) bar.style.width = `${Math.round((state.restTimer.secondsLeft / state.restTimer.total) * 100)}%`;
+    }
+
+    function stopRestTimer(shouldRender = true) {
+      if (state.restTimer.intervalId) clearInterval(state.restTimer.intervalId);
+      state.restTimer.intervalId = null;
+      state.restTimer.active = false;
+      state.restTimer.secondsLeft = 0;
+      if (shouldRender) render();
+    }
+
+    function recordWeightHistory(ex) {
+      if (ex.weight > 0) {
+        const hist = state.data.treino.weightHistory[ex.name] || [];
+        const todayLabel = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        const last = hist[hist.length - 1];
+        if (last && last.date === todayLabel) last.weight = ex.weight;
+        else hist.push({ date: todayLabel, weight: ex.weight });
+        state.data.treino.weightHistory[ex.name] = hist;
+      }
+    }
+
+    function toggleExerciseSet(id, idx) {
+      const ex = state.data.treino.workouts[state.selectedDay].exercises.find(e => e.id === id);
+      if (!ex) return;
+      const setsArr = ensureSetsArray(ex);
+      const nextVal = !setsArr[idx];
+      setsArr[idx] = nextVal;
+
+      const allDone = setsArr.every(Boolean);
+      if (allDone) {
+        ex.status = 'done';
+        ex.reason = ''; ex.note = '';
+        recordWeightHistory(ex);
+        stopRestTimer(false);
+        showToast('Todas as séries concluídas!');
+        saveData(); render();
+        return;
+      }
+
+      if (ex.status === 'done') ex.status = 'pending';
+      if (nextVal) {
+        startRestTimer(ex);
+      } else {
+        saveData(); render();
+      }
+      saveData();
+    }
+
+    function markExerciseDone(id) {
+      const ex = state.data.treino.workouts[state.selectedDay].exercises.find(e => e.id === id);
+      if (!ex) return;
+      const setsArr = ensureSetsArray(ex);
+      ex.status = ex.status === 'done' ? 'pending' : 'done';
+      if (ex.status === 'done') {
+        ex.reason = ''; ex.note = '';
+        ex.completedSets = setsArr.map(() => true);
+        recordWeightHistory(ex);
+        stopRestTimer(false);
+        showToast('Exercício concluído!');
+      } else {
+        ex.completedSets = setsArr.map(() => false);
+      }
+      saveData(); render();
+    }
+
+    function markCardioDone(id) {
+      const c = state.data.treino.workouts[state.selectedDay].cardios.find(x => x.id === id);
+      if (!c) return;
+      c.status = c.status === 'done' ? 'pending' : 'done';
+      if (c.status === 'done') { c.reason = ''; showToast('Cardio registrado!'); }
+      saveData(); render();
+    }
+
+    function deleteCardio(id) {
+      const w = state.data.treino.workouts[state.selectedDay];
+      w.cardios = w.cardios.filter(x => x.id !== id);
+      saveData(); render();
+    }
+
+    function openAddCardioModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-wine">Adicionar Cardio</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button>
+        </div>
+        <div class="space-y-3">
+          <select id="cardioType" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm">${CARDIO_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+          <input id="cardioMin" type="number" min="1" value="20" placeholder="Minutos" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          <input id="cardioNote" type="text" placeholder="Observação (opcional)" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          <button onclick="addCardio()" class="w-full py-3 rounded-2xl bg-wine text-white font-semibold">Salvar cardio</button>
+        </div>
+      `);
+    }
+
+    function addCardio() {
+      const type = document.getElementById('cardioType').value;
+      const minutes = parseInt(document.getElementById('cardioMin').value, 10) || 20;
+      const note = document.getElementById('cardioNote').value.trim();
+      state.data.treino.workouts[state.selectedDay].cardios.push({ id: uid(), type, minutes, status: 'pending', reason: '', note });
+      saveData(); closeModal(); render(); showToast('Cardio adicionado!');
+    }
+
+    function openSkipModal(kind, id) {
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-wine">Marcar como "Não fiz"</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-4" id="reasonChips">
+          ${SKIP_REASONS.map((r, i) => `<button type="button" onclick="selectReasonChip(this, '${r}')" class="px-3.5 py-2 rounded-full text-xs font-medium border transition ${i === 0 ? 'bg-wine text-white border-wine' : 'bg-bgBase text-ink/75 border-blush/25'}">${r}</button>`).join('')}
+        </div>
+        <input type="hidden" id="selectedReason" value="${SKIP_REASONS[0]}" />
+        <textarea id="skipNote" rows="2" placeholder="Observação (opcional)..." class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm mb-4"></textarea>
+        <button onclick="confirmSkip('${kind}', '${id}')" class="w-full py-3 rounded-2xl bg-taupe text-white font-semibold hover:bg-wine transition">Confirmar</button>
+      `);
+    }
+
+    function selectReasonChip(btn, reason) {
+      document.getElementById('selectedReason').value = reason;
+      document.querySelectorAll('#reasonChips button').forEach(b => b.className = 'px-3.5 py-2 rounded-full text-xs font-medium border transition bg-bgBase text-ink/75 border-blush/25');
+      btn.className = 'px-3.5 py-2 rounded-full text-xs font-medium border transition bg-wine text-white border-wine';
+    }
+
+    function confirmSkip(kind, id) {
+      const reason = document.getElementById('selectedReason').value;
+      const note = document.getElementById('skipNote').value.trim();
+      if (kind === 'exercise') {
+        const ex = state.data.treino.workouts[state.selectedDay].exercises.find(e => e.id === id);
+        if (ex) { ex.status = 'skipped'; ex.reason = reason; ex.note = note; }
+      } else if (kind === 'cardio') {
+        const c = state.data.treino.workouts[state.selectedDay].cardios.find(x => x.id === id);
+        if (c) { c.status = 'skipped'; c.reason = reason; c.note = note; }
+      } else if (kind === 'task') {
+        const t = (state.data.pessoal.tasks[state.selectedDay] || []).find(x => x.id === id);
+        if (t) { t.status = 'skipped'; t.reason = reason + (note ? ` — ${note}` : ''); }
+      }
+      saveData(); closeModal(); render();
+    }
+
+    function renderTreinoCargas() {
+      const entries = Object.entries(state.data.treino.weightHistory || {});
+      return `
+        <div class="space-y-4">
+          <div class="soft-card p-5"><h2 class="text-lg font-semibold text-wine mb-1">Progressão de Cargas</h2><p class="text-xs text-taupe">Acompanhe sua evolução e recordes pessoais (PR).</p></div>
+          ${entries.length === 0 ? `<div class="soft-card p-8 text-center text-sm text-taupe">Marque exercícios como feitos na aba Hoje para gerar seu histórico.</div>` : entries.map(([name, hist]) => {
+            const max = Math.max(...hist.map(h => h.weight));
+            const first = hist[0].weight, last = hist[hist.length - 1].weight, diff = last - first;
+            const isPR = hist.length > 1 && last === max && diff > 0;
+            return `
+              <div class="soft-card p-5">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <div><h3 class="font-semibold text-ink">${escapeHtml(name)}</h3><p class="text-xs text-taupe">Início: ${first} kg → Atual: <b class="text-wine">${last} kg</b></p></div>
+                  ${isPR ? `<span class="px-2.5 py-1 rounded-full bg-blushSoft text-wine text-[11px] font-bold">PR • +${diff} kg</span>` : `<span class="px-2.5 py-1 rounded-full bg-bgBase text-taupe text-[11px] font-semibold">Máx: ${max} kg</span>`}
+                </div>
+                <div class="flex items-end gap-2 h-20 pt-2">
+                  ${hist.map(h => `<div class="flex-1 flex flex-col items-center gap-1"><span class="text-[10px] font-semibold text-wine">${h.weight}</span><div class="w-full max-w-[36px] rounded-t-lg ${h.weight === max ? 'bg-wine' : 'bg-blush/70'}" style="height:${Math.max(18, Math.round((h.weight / (max || 1)) * 100))}%"></div><span class="text-[10px] text-taupe">${h.date}</span></div>`).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function addWater(delta) {
+      const day = state.selectedDay;
+      state.data.treino.waterLog[day] = Math.max(0, (state.data.treino.waterLog[day] || 0) + delta);
+      saveData(); render();
+    }
+
+    function ensureMealLog(day, mealId) {
+      if (!state.data.treino.mealsLog[day]) state.data.treino.mealsLog[day] = {};
+      if (!state.data.treino.mealsLog[day][mealId]) state.data.treino.mealsLog[day][mealId] = { status: 'pending', note: '', items: '', notWeighed: false, kcal: 0, protein: 0, carbs: 0, fat: 0, expanded: false };
+      return state.data.treino.mealsLog[day][mealId];
+    }
+
+    function setMealStatus(mealId, status) { ensureMealLog(state.selectedDay, mealId).status = status; saveData(); render(); }
+    function setMealNote(mealId, note) { ensureMealLog(state.selectedDay, mealId).note = note; saveData(); }
+    function toggleMealDetails(mealId) { const e = ensureMealLog(state.selectedDay, mealId); e.expanded = !e.expanded; saveData(); render(); }
+    function setMealField(mealId, field, value) { const e = ensureMealLog(state.selectedDay, mealId); e[field] = value; saveData(); if (field === 'notWeighed') render(); }
+
+    function renderTreinoAlimentacao() {
+      const day = state.selectedDay;
+      const log = state.data.treino.mealsLog[day] || {};
+      const extras = (state.data.treino.extrasLog && state.data.treino.extrasLog[day]) || [];
+      const water = state.data.treino.waterLog[day] || 0;
+      const goal = state.data.treino.waterGoalMl || 2500;
+      const waterPct = Math.min(100, Math.round((water / goal) * 100));
+
+      let mealsKcal = 0, mealsP = 0, mealsC = 0, mealsF = 0;
+      state.data.treino.mealsTemplate.forEach(m => {
+        const e = log[m.id];
+        if (e && e.kcal) { mealsKcal += Number(e.kcal) || 0; mealsP += Number(e.protein) || 0; mealsC += Number(e.carbs) || 0; mealsF += Number(e.fat) || 0; }
+      });
+      let extrasKcal = 0, extrasP = 0, extrasC = 0, extrasF = 0;
+      extras.forEach(ex => { if (ex.kcal) { extrasKcal += Number(ex.kcal) || 0; extrasP += Number(ex.protein) || 0; extrasC += Number(ex.carbs) || 0; extrasF += Number(ex.fat) || 0; } });
+      const totalDayKcal = mealsKcal + extrasKcal;
+
+      return `
+        <div class="space-y-5">
+          ${renderDaySelector()}
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between mb-2">
+              <div><h2 class="text-base font-semibold text-wine">Hidratação</h2><p class="text-xs text-taupe">${water} ml de ${goal} ml (${waterPct}%)</p></div>
+              <div class="flex items-center gap-2">
+                <button onclick="addWater(-250)" class="w-9 h-9 rounded-full bg-bgBase text-taupe font-bold hover:bg-blushSoft hover:text-wine transition">−</button>
+                <button onclick="addWater(250)" class="px-3.5 h-9 rounded-full bg-wine text-white text-xs font-semibold hover:bg-wineDark transition">+250 ml</button>
+              </div>
+            </div>
+            <div class="w-full h-3 bg-blushSoft rounded-full overflow-hidden mt-3"><div class="h-full bg-blush rounded-full transition-all duration-300" style="width:${waterPct}%"></div></div>
+          </div>
+
+          ${totalDayKcal > 0 ? `
+            <div class="soft-card p-5 bg-gradient-to-br from-white to-blushSoft/40 border-blush/30">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div><h2 class="text-base font-semibold text-wine">Resumo Estimado do Dia</h2><p class="text-xs text-taupe">Refeições + extras</p></div>
+                <div class="text-2xl font-bold text-wine">${totalDayKcal} <span class="text-xs font-medium text-taupe">kcal</span></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-taupe pt-2 border-t border-blush/15">
+                <span>Proteína: <b class="text-ink">${mealsP + extrasP}g</b></span>
+                <span>Carbo: <b class="text-ink">${mealsC + extrasC}g</b></span>
+                <span>Gordura: <b class="text-ink">${mealsF + extrasF}g</b></span>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="soft-card p-5">
+            <h2 class="text-base font-semibold text-ink mb-3">Refeições do Dia</h2>
+            <div class="space-y-3">
+              ${state.data.treino.mealsTemplate.map(m => {
+                const entry = log[m.id] || { status: 'pending', note: '', items: '', notWeighed: false, kcal: 0, protein: 0, carbs: 0, fat: 0, expanded: false };
+                return `
+                  <div class="p-4 rounded-2xl border border-blush/20 bg-white">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <div class="min-w-0"><h3 class="font-semibold text-sm text-ink">${escapeHtml(m.name)}</h3><p class="text-xs text-taupe">${escapeHtml(m.desc)}</p></div>
+                      ${entry.kcal > 0 ? `<span class="flex-shrink-0 px-2.5 py-1 rounded-full bg-blushSoft text-wine text-[11px] font-bold">${entry.kcal} kcal</span>` : ''}
+                    </div>
+                    <div class="flex gap-2 mb-2.5">
+                      <button onclick="setMealStatus('${m.id}', 'followed')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${entry.status === 'followed' ? 'bg-wine text-white' : 'bg-blushSoft text-wine'}">Segui</button>
+                      <button onclick="setMealStatus('${m.id}', 'adapted')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${entry.status === 'adapted' ? 'bg-blush text-white' : 'bg-bgBase text-ink/70'}">Adaptei</button>
+                      <button onclick="setMealStatus('${m.id}', 'skipped')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${entry.status === 'skipped' ? 'bg-taupe text-white' : 'bg-bgBase text-taupe'}">Não fiz</button>
+                    </div>
+                    <input type="text" placeholder="Anotação / substituição..." value="${escapeHtml(entry.note || '')}" onchange="setMealNote('${m.id}', this.value)" class="w-full px-3 py-2 rounded-xl bg-bgBase text-xs focus:outline-none border border-transparent focus:border-blush" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div><h2 class="text-base font-semibold text-ink">Extras / Fora de hora</h2><p class="text-xs text-taupe">Doces ou beliscadas fora do plano</p></div>
+              <button onclick="openAddExtraModal()" class="px-3.5 py-2 rounded-full bg-wine text-white text-xs font-semibold hover:bg-wineDark transition whitespace-nowrap">+ Adicionar extra</button>
+            </div>
+            ${extras.length === 0 ? `<p class="text-xs text-taupe text-center py-4">Nenhum extra registrado neste dia.</p>` : `
+              <div class="space-y-2.5">
+                ${extras.map(ex => `
+                  <div class="p-3.5 rounded-2xl bg-blushSoft/30 border border-blush/20 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        ${ex.time ? `<span class="text-[10px] font-semibold bg-white text-wine px-2 py-0.5 rounded-full border border-blush/20">${escapeHtml(ex.time)}</span>` : ''}
+                        <span class="text-sm font-semibold text-ink truncate">${escapeHtml(ex.desc)}</span>
+                      </div>
+                      <div class="text-xs text-taupe mt-1">${ex.grams ? `${escapeHtml(ex.grams)}g • ` : ''}${ex.kcal ? `<b class="text-wine">${ex.kcal} kcal</b>` : 'Sem kcal estimada'}</div>
+                    </div>
+                    <button onclick="deleteExtra('${ex.id}')" class="text-taupe hover:text-wine text-lg leading-none px-1">×</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddExtraModal() {
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-wine">Adicionar Extra</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button>
+        </div>
+        <div class="space-y-3">
+          <input id="extraDesc" type="text" placeholder="O que você comeu?" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="extraGrams" type="number" placeholder="Gramas (opcional)" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+            <input id="extraTime" type="time" value="${nowTime}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <div><label class="text-[10px] text-taupe">kcal</label><input id="extraKcal" type="number" value="0" class="w-full p-2 rounded-xl bg-bgBase border border-blush/20 text-xs" /></div>
+            <div><label class="text-[10px] text-taupe">Prot (g)</label><input id="extraProt" type="number" value="0" class="w-full p-2 rounded-xl bg-bgBase border border-blush/20 text-xs" /></div>
+            <div><label class="text-[10px] text-taupe">Carbo (g)</label><input id="extraCarbs" type="number" value="0" class="w-full p-2 rounded-xl bg-bgBase border border-blush/20 text-xs" /></div>
+            <div><label class="text-[10px] text-taupe">Gord (g)</label><input id="extraFat" type="number" value="0" class="w-full p-2 rounded-xl bg-bgBase border border-blush/20 text-xs" /></div>
+          </div>
+          <button onclick="saveExtra()" class="w-full py-3 rounded-2xl bg-wine text-white font-semibold">Salvar extra</button>
+        </div>
+      `);
+    }
+
+    function saveExtra() {
+      const desc = document.getElementById('extraDesc').value.trim();
+      if (!desc) { showToast('Descreva o extra primeiro.'); return; }
+      const day = state.selectedDay;
+      if (!state.data.treino.extrasLog) state.data.treino.extrasLog = {};
+      if (!state.data.treino.extrasLog[day]) state.data.treino.extrasLog[day] = [];
+      state.data.treino.extrasLog[day].push({
+        id: uid(), desc,
+        grams: document.getElementById('extraGrams').value.trim(),
+        time: document.getElementById('extraTime').value,
+        kcal: parseInt(document.getElementById('extraKcal').value, 10) || 0,
+        protein: parseInt(document.getElementById('extraProt').value, 10) || 0,
+        carbs: parseInt(document.getElementById('extraCarbs').value, 10) || 0,
+        fat: parseInt(document.getElementById('extraFat').value, 10) || 0,
+      });
+      saveData(); closeModal(); render(); showToast('Extra registrado!');
+    }
+
+    function deleteExtra(id) {
+      const day = state.selectedDay;
+      if (!state.data.treino.extrasLog?.[day]) return;
+      state.data.treino.extrasLog[day] = state.data.treino.extrasLog[day].filter(x => x.id !== id);
+      saveData(); render();
+    }
+
+    function openTreinoAskAI() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-semibold text-wine">Perguntar à IA</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button>
+        </div>
+        <p class="text-xs text-taupe mb-3">Precisa substituir um exercício ou alimento da dieta?</p>
+        <textarea id="askAIText" rows="3" placeholder="Ex.: O aparelho de elevação pélvica está ocupado..." class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm mb-3"></textarea>
+        <button id="askAISendBtn" onclick="sendTreinoAskAI()" class="w-full py-2.5 rounded-2xl bg-wine text-white text-sm font-semibold">Enviar pergunta</button>
+        <div id="askAIResult" class="mt-4 text-sm text-ink/85 whitespace-pre-line hidden bg-blushSoft/40 p-4 rounded-2xl"></div>
+      `);
+    }
+
+    async function sendTreinoAskAI() {
+      const q = document.getElementById('askAIText').value.trim();
+      if (!q) return;
+      const btn = document.getElementById('askAISendBtn');
+      const out = document.getElementById('askAIResult');
+      btn.disabled = true; btn.textContent = 'Pensando...';
+      out.classList.remove('hidden'); out.textContent = 'Consultando a IA...';
+      try {
+        const res = await callGemini(q);
+        out.textContent = res;
+      } catch (e) {
+        out.textContent = 'A IA precisa de uma chave de API configurada para responder fora do ambiente de pré-visualização.';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Enviar pergunta';
+      }
+    }
+
+    // ESTATÍSTICAS E RELATÓRIO COMPLETO DO TREINO
+    function getTreinoStats() {
+      let totalEx = 0, doneEx = 0, skipEx = 0;
+      const reasons = {};
+      let cardioMin = 0, cardioSessions = 0;
+      const cardioByType = {};
+
+      Object.values(state.data.treino.workouts || {}).forEach(w => {
+        if (!w.isRest) {
+          (w.exercises || []).forEach(e => {
+            totalEx++;
+            if (e.status === 'done') doneEx++;
+            if (e.status === 'skipped') {
+              skipEx++;
+              if (e.reason) reasons[e.reason] = (reasons[e.reason] || 0) + 1;
+            }
+          });
+        }
+        (w.cardios || []).forEach(c => {
+          if (c.status === 'done') {
+            cardioSessions++;
+            cardioMin += Number(c.minutes) || 0;
+            cardioByType[c.type] = (cardioByType[c.type] || 0) + (Number(c.minutes) || 0);
+          }
+        });
+      });
+
+      const exPct = totalEx ? Math.round((doneEx / totalEx) * 100) : 0;
+      const waterVals = Object.values(state.data.treino.waterLog || {});
+      const avgWater = waterVals.length ? Math.round(waterVals.reduce((a, b) => a + b, 0) / waterVals.length) : 0;
+
+      let mealsFollowed = 0, mealsTotal = 0;
+      Object.values(state.data.treino.mealsLog || {}).forEach(dayObj => {
+        Object.values(dayObj).forEach(m => {
+          if (m.status && m.status !== 'pending') {
+            mealsTotal++;
+            if (m.status === 'followed' || m.status === 'adapted') mealsFollowed++;
+          }
+        });
+      });
+      const mealsPct = mealsTotal ? Math.round((mealsFollowed / mealsTotal) * 100) : 0;
+
+      const dayKcalTotals = {};
+      DAYS.forEach(d => {
+        let sum = 0;
+        Object.values(state.data.treino.mealsLog[d.key] || {}).forEach(m => { sum += Number(m.kcal) || 0; });
+        ((state.data.treino.extrasLog && state.data.treino.extrasLog[d.key]) || []).forEach(ex => { sum += Number(ex.kcal) || 0; });
+        if (sum > 0) dayKcalTotals[d.key] = sum;
+      });
+      const kcalDaysCount = Object.keys(dayKcalTotals).length;
+      const avgKcal = kcalDaysCount ? Math.round(Object.values(dayKcalTotals).reduce((a, b) => a + b, 0) / kcalDaysCount) : 0;
+
+      const progressions = [];
+      Object.entries(state.data.treino.weightHistory || {}).forEach(([name, hist]) => {
+        if (hist.length >= 2) {
+          const diff = hist[hist.length - 1].weight - hist[0].weight;
+          if (diff > 0) progressions.push({ name, from: hist[0].weight, to: hist[hist.length - 1].weight, diff });
+        }
+      });
+
+      return { totalEx, doneEx, skipEx, exPct, reasons, cardioMin, cardioSessions, cardioByType, avgWater, mealsPct, avgKcal, kcalDaysCount, progressions };
+    }
+
+    function renderTreinoRelatorio() {
+      const s = getTreinoStats();
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.exPct}%</div><div class="text-[11px] text-taupe mt-0.5">Musculação</div></div>
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.cardioMin}m</div><div class="text-[11px] text-taupe mt-0.5">${s.cardioSessions} cardios</div></div>
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.mealsPct}%</div><div class="text-[11px] text-taupe mt-0.5">Alimentação</div></div>
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.avgKcal || '—'}</div><div class="text-[11px] text-taupe mt-0.5">Média kcal/dia</div></div>
+            <div class="soft-card p-4 text-center col-span-2 sm:col-span-1"><div class="text-2xl font-bold text-wine">${(s.avgWater / 1000).toFixed(1)}L</div><div class="text-[11px] text-taupe mt-0.5">Média água/dia</div></div>
+          </div>
+
+          <div class="soft-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold text-wine">Resumo da Semana</h2>
+              <button onclick="copyTreinoReport()" class="px-3.5 py-1.5 rounded-full bg-blushSoft text-wine text-xs font-semibold">Copiar Resumo</button>
+            </div>
+            <div class="text-xs text-ink/80 space-y-1.5">
+              <p>• Exercícios concluídos: <b>${s.doneEx} de ${s.totalEx}</b> (${s.exPct}%)</p>
+              <p>• Exercícios não feitos: <b>${s.skipEx}</b></p>
+              <p>• Total de cardio: <b>${s.cardioMin} minutos</b> em ${s.cardioSessions} sessão(ões)</p>
+            </div>
+            ${Object.keys(s.reasons).length > 0 ? `
+              <div class="pt-2 border-t border-blush/15">
+                <p class="text-[11px] font-semibold text-taupe mb-1.5">Principais motivos de "Não fiz":</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${Object.entries(s.reasons).map(([k, v]) => `<span class="px-2.5 py-1 rounded-full bg-bgBase text-taupe text-[11px]">${escapeHtml(k)}: ${v}x</span>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          ${s.progressions.length > 0 ? `
+            <div class="soft-card p-5">
+              <h2 class="text-base font-semibold text-wine mb-2">Destaques de Evolução</h2>
+              <div class="space-y-2">
+                ${s.progressions.map(p => `<div class="flex justify-between text-xs bg-blushSoft/35 px-3 py-2 rounded-xl"><span class="font-medium text-ink">${escapeHtml(p.name)}</span><span class="font-bold text-wine">${p.from} → ${p.to} kg (+${p.diff})</span></div>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function copyTreinoReport() {
+      const s = getTreinoStats();
+      const text = `RESUMO SEMANAL — TREINO & CORPO\n• Musculação: ${s.exPct}% (${s.doneEx}/${s.totalEx})\n• Cardio: ${s.cardioMin} min (${s.cardioSessions} sessões)\n• Alimentação: ${s.mealsPct}%\n• Média água: ${(s.avgWater / 1000).toFixed(1)}L/dia`;
+      copyText(text);
+    }
+
+    // ABA AJUSTES COMPLETA (COM PERFIL, ÁGUA E EDITOR DE TREINOS)
+    function renderTreinoConfig() {
+      const up = ensureUserProfile();
+      const w = state.data.treino.workouts[state.selectedDay];
+      const dayInfo = DAYS.find(d => d.key === state.selectedDay);
+
+      return `
+        <div class="space-y-5">
+          <!-- Card do Meu Perfil -->
+          <div class="soft-card p-5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-14 h-14 rounded-full overflow-hidden border-2 border-blush/40 bg-blushSoft text-wine flex items-center justify-center text-xl font-bold flex-shrink-0">
+                ${up.photo ? `<img src="${up.photo}" alt="Perfil" class="w-full h-full object-cover" />` : escapeHtml((up.name || 'M').charAt(0).toUpperCase())}
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-base font-semibold text-wine truncate">${escapeHtml(up.name || 'Meu Nome')}</h2>
+                <p class="text-xs text-taupe truncate">${escapeHtml(up.goal || 'Toque para editar suas informações')}</p>
+              </div>
+            </div>
+            <button onclick="openUserProfileModal()" class="px-4 py-2 rounded-full bg-wine text-white text-xs font-semibold hover:bg-wineDark transition whitespace-nowrap">
+              Editar Perfil
+            </button>
+          </div>
+
+          <!-- Meta de Água -->
+          <div class="soft-card p-5">
+            <h2 class="text-base font-semibold text-ink mb-2">Meta Diária de Água (ml)</h2>
+            <div class="flex gap-2">
+              <input id="waterGoalInput" type="number" step="100" value="${state.data.treino.waterGoalMl || 2500}" class="flex-1 p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm font-semibold text-wine" />
+              <button onclick="saveWaterGoal()" class="px-5 py-3 rounded-2xl bg-wine text-white text-xs font-semibold">Salvar</button>
+            </div>
+          </div>
+
+          <!-- Editor de Treino por Dia -->
+          <div class="soft-card p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-wine mb-1">Editar Treino da Semana</h2>
+              <p class="text-xs text-taupe mb-3">Escolha o dia abaixo para mudar o nome ou os exercícios.</p>
+              ${renderDaySelector()}
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-blush/15">
+              <label class="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                <input type="checkbox" ${w.isRest ? 'checked' : ''} onchange="toggleRestDay(this.checked)" class="accent-wine w-4 h-4" />
+                Marcar ${dayInfo.full} como Dia de Descanso
+              </label>
+              <div>
+                <label class="text-xs text-taupe block mb-1">Nome do treino</label>
+                <input type="text" value="${escapeHtml(w.name)}" onchange="updateWorkoutName(this.value)" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm font-medium" />
+              </div>
+
+              ${!w.isRest ? `
+                <div class="space-y-2 pt-2">
+                  <div class="text-xs font-semibold text-taupe">Exercícios cadastrados:</div>
+                  ${w.exercises.map(ex => `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-bgBase">
+                      <div class="min-w-0">
+                        <div class="text-sm font-medium text-ink truncate">${escapeHtml(ex.name)}</div>
+                        <div class="text-[11px] text-taupe">${escapeHtml(ex.sets)}x${escapeHtml(ex.reps)} • ${ex.weight} kg • Descanso: ${ex.restSeconds || 60}s</div>
+                      </div>
+                      <button onclick="removeExercise('${ex.id}')" class="text-taupe hover:text-wine text-lg px-2">×</button>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="p-4 rounded-2xl bg-blushSoft/35 space-y-2.5">
+                  <div class="text-xs font-semibold text-wine">Adicionar novo exercício</div>
+                  <input id="newExName" type="text" placeholder="Nome do exercício" class="w-full p-2.5 rounded-xl bg-white border border-blush/25 text-sm" />
+                  <div class="grid grid-cols-4 gap-2">
+                    <input id="newExSets" type="text" placeholder="Séries (4)" class="p-2.5 rounded-xl bg-white border border-blush/25 text-xs" />
+                    <input id="newExReps" type="text" placeholder="Reps (12)" class="p-2.5 rounded-xl bg-white border border-blush/25 text-xs" />
+                    <input id="newExWeight" type="number" placeholder="Carga (kg)" class="p-2.5 rounded-xl bg-white border border-blush/25 text-xs" />
+                    <input id="newExRest" type="number" placeholder="Desc. (s)" value="60" class="p-2.5 rounded-xl bg-white border border-blush/25 text-xs" />
+                  </div>
+                  <button onclick="addExercise()" class="w-full py-2.5 rounded-xl bg-wine text-white text-xs font-semibold">+ Adicionar exercício</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveWaterGoal() {
+      const val = parseInt(document.getElementById('waterGoalInput').value, 10) || 2500;
+      state.data.treino.waterGoalMl = val;
+      saveData(); showToast('Meta de água atualizada!'); render();
+    }
+
+    function toggleRestDay(checked) { state.data.treino.workouts[state.selectedDay].isRest = checked; saveData(); render(); }
+    function updateWorkoutName(val) { state.data.treino.workouts[state.selectedDay].name = val; saveData(); }
+    function addExercise() {
+      const name = document.getElementById('newExName').value.trim();
+      if (!name) return;
+      const w = state.data.treino.workouts[state.selectedDay];
+      w.isRest = false;
+      w.exercises.push({
+        id: uid(), name,
+        sets: document.getElementById('newExSets').value.trim() || '3',
+        reps: document.getElementById('newExReps').value.trim() || '12',
+        weight: parseFloat(document.getElementById('newExWeight').value) || 0,
+        restSeconds: Math.max(10, parseInt(document.getElementById('newExRest').value, 10) || 60),
+        completedSets: [],
+        status: 'pending', reason: '', note: ''
+      });
+      saveData(); render(); showToast('Exercício adicionado!');
+    }
+    function removeExercise(id) {
+      const w = state.data.treino.workouts[state.selectedDay];
+      w.exercises = w.exercises.filter(e => e.id !== id);
+      saveData(); render();
+    }
+
+    // VIDA PESSOAL & ESTUDOS
+    function renderPessoalShell() {
+      const tabs = [
+        { id: 'dia', label: 'Meu Dia', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />` },
+        { id: 'estudos', label: 'Estudos', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />` },
+        { id: 'relatorio', label: 'Relatório', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />` },
+      ];
+      let content = '';
+      if (state.pessoalTab === 'dia') content = renderPessoalDia();
+      if (state.pessoalTab === 'estudos') content = renderPessoalEstudos();
+      if (state.pessoalTab === 'relatorio') content = renderPessoalRelatorio();
+
+      return `
+        ${renderTopBar('Vida Pessoal & Estudos', 'Organização leve, foco e evolução')}
+        <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4 pb-28 animate-fade">${content}</main>
+        <nav class="bottom-nav">
+          <div class="max-w-3xl mx-auto flex items-center justify-around px-2 pt-1.5">
+            ${tabs.map(t => {
+              const active = state.pessoalTab === t.id;
+              return `
+                <button onclick="state.pessoalTab='${t.id}'; render(); window.scrollTo({top:0,behavior:'smooth'});" class="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-2xl transition ${active ? 'text-wine' : 'text-taupe hover:text-ink'}">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.8'}" viewBox="0 0 24 24">${t.icon}</svg>
+                  <span class="text-[11px] font-medium">${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    function renderPessoalDia() {
+      const day = state.selectedDay;
+      const priorities = state.data.pessoal.priorities[day] || [];
+      const tasks = (state.data.pessoal.tasks[day] || []).sort((a, b) => a.start.localeCompare(b.start));
+      const notes = state.data.pessoal.notes[day] || '';
+      return `
+        <div class="space-y-5">
+          ${renderDaySelector()}
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between mb-3"><h2 class="text-base font-semibold text-wine">Top 3 Prioridades do Dia</h2><span class="text-xs text-taupe">${priorities.filter(p => p.done).length}/${priorities.length || 3}</span></div>
+            <div class="space-y-2.5">
+              ${[0, 1, 2].map(i => {
+                const p = priorities[i];
+                if (!p) return `<input type="text" placeholder="Prioridade ${i + 1}..." onchange="setPriority(${i}, this.value)" class="w-full px-3 py-2 rounded-xl bg-bgBase text-sm border border-transparent focus:border-blush focus:outline-none" />`;
+                return `<div class="flex items-center gap-3 p-2.5 rounded-xl bg-blushSoft/40"><button onclick="togglePriority('${p.id}')" class="w-5 h-5 rounded-md flex items-center justify-center border ${p.done ? 'bg-wine border-wine text-white' : 'bg-white border-blush'}">${p.done ? '✓' : ''}</button><span class="flex-1 text-sm ${p.done ? 'line-through text-taupe' : 'text-ink font-medium'}">${escapeHtml(p.text)}</span><button onclick="deletePriority('${p.id}')" class="text-taupe hover:text-wine text-sm">×</button></div>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between mb-4"><h2 class="text-base font-semibold text-ink">Linha do Tempo</h2><button onclick="openAddTaskModal()" class="px-3.5 py-1.5 rounded-full bg-blushSoft text-wine text-xs font-semibold">+ Nova tarefa</button></div>
+            ${tasks.length === 0 ? `<p class="text-sm text-taupe text-center py-4">Nenhuma tarefa planejada.</p>` : `
+              <div class="space-y-3">
+                ${tasks.map(t => {
+                  const cat = TASK_CATEGORIES[t.category] || TASK_CATEGORIES['Rotina'];
+                  const isDone = t.status === 'done', isSkip = t.status === 'skipped', isPost = t.status === 'postponed';
+                  return `
+                    <div class="p-4 rounded-2xl border ${isDone ? 'bg-blushSoft/35 border-blush/30' : 'bg-white border-blush/20'}">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-3">
+                          <div class="text-xs font-semibold text-wine bg-bgBase px-2 py-1 rounded-lg whitespace-nowrap">${t.start} – ${t.end}</div>
+                          <div><div class="text-sm font-medium ${isDone || isSkip ? 'line-through text-taupe' : 'text-ink'}">${escapeHtml(t.title)}</div><span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:${cat.bg};color:${cat.text}">${t.category}</span></div>
+                        </div>
+                        <button onclick="deleteTask('${t.id}')" class="text-taupe hover:text-wine px-1">×</button>
+                      </div>
+                      <div class="flex gap-2 mt-3">
+                        <button onclick="setTaskStatus('${t.id}', 'done')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${isDone ? 'bg-wine text-white' : 'bg-blushSoft text-wine'}">Concluído</button>
+                        <button onclick="setTaskStatus('${t.id}', 'postponed')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${isPost ? 'bg-blush text-white' : 'bg-bgBase text-ink/70'}">Adiado</button>
+                        <button onclick="openSkipModal('task', '${t.id}')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold ${isSkip ? 'bg-taupe text-white' : 'bg-bgBase text-taupe'}">Não fiz</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+          <div class="soft-card p-5"><h2 class="text-base font-semibold text-ink mb-2">Notas rápidas</h2><textarea rows="3" onchange="saveNote(this.value)" placeholder="Anote recados soltos..." class="w-full p-3 rounded-2xl bg-bgBase border border-blush/20 text-sm">${escapeHtml(notes)}</textarea></div>
+        </div>
+      `;
+    }
+
+    function setPriority(idx, text) { if (!text.trim()) return; const d = state.selectedDay; if (!state.data.pessoal.priorities[d]) state.data.pessoal.priorities[d] = []; state.data.pessoal.priorities[d][idx] = { id: uid(), text: text.trim(), done: false }; saveData(); render(); }
+    function togglePriority(id) { const p = (state.data.pessoal.priorities[state.selectedDay] || []).find(x => x.id === id); if (p) p.done = !p.done; saveData(); render(); }
+    function deletePriority(id) { state.data.pessoal.priorities[state.selectedDay] = (state.data.pessoal.priorities[state.selectedDay] || []).filter(x => x.id !== id); saveData(); render(); }
+    function saveNote(val) { state.data.pessoal.notes[state.selectedDay] = val; saveData(); }
+    function openAddTaskModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-4"><h3 class="text-lg font-semibold text-wine">Nova Tarefa</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button></div>
+        <div class="space-y-3">
+          <input id="taskTitle" type="text" placeholder="O que pretende fazer?" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" />
+          <div class="grid grid-cols-2 gap-3"><input id="taskStart" type="time" value="09:00" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /><input id="taskEnd" type="time" value="10:00" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /></div>
+          <select id="taskCat" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm">${Object.keys(TASK_CATEGORIES).map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+          <button onclick="addTask()" class="w-full py-3 rounded-2xl bg-wine text-white font-semibold">Adicionar à agenda</button>
+        </div>
+      `);
+    }
+    function addTask() {
+      const title = document.getElementById('taskTitle').value.trim(); if (!title) return;
+      const d = state.selectedDay; if (!state.data.pessoal.tasks[d]) state.data.pessoal.tasks[d] = [];
+      state.data.pessoal.tasks[d].push({ id: uid(), title, start: document.getElementById('taskStart').value || '09:00', end: document.getElementById('taskEnd').value || '10:00', category: document.getElementById('taskCat').value, status: 'pending', reason: '' });
+      saveData(); closeModal(); render(); showToast('Tarefa adicionada!');
+    }
+    function setTaskStatus(id, status) { const t = (state.data.pessoal.tasks[state.selectedDay] || []).find(x => x.id === id); if (t) { t.status = status; t.reason = ''; } saveData(); render(); }
+    function deleteTask(id) { state.data.pessoal.tasks[state.selectedDay] = (state.data.pessoal.tasks[state.selectedDay] || []).filter(x => x.id !== id); saveData(); render(); }
+
+    function renderPessoalEstudos() {
+      const st = state.data.pessoal.study;
+      const totalMin = st.sessions.reduce((a, b) => a + (b.minutes || 0), 0);
+      const totalQ = st.sessions.reduce((a, b) => a + (b.questions || 0), 0);
+      const hPct = Math.min(100, Math.round((totalMin / (st.goals.hoursPerWeek * 60)) * 100));
+      const qPct = Math.min(100, Math.round((totalQ / st.goals.questionsPerWeek) * 100));
+      const base = state.timer.mode > 0 ? state.timer.secondsLeft : state.timer.elapsed;
+      return `
+        <div class="space-y-5">
+          <div class="soft-card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-wine">Horas líquidas</span><span class="text-taupe">${(totalMin / 60).toFixed(1)}h / ${st.goals.hoursPerWeek}h</span></div><div class="w-full h-2.5 bg-blushSoft rounded-full overflow-hidden"><div class="h-full bg-wine rounded-full" style="width:${hPct}%"></div></div></div>
+            <div><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-wine">Questões feitas</span><span class="text-taupe">${totalQ} / ${st.goals.questionsPerWeek}</span></div><div class="w-full h-2.5 bg-blushSoft rounded-full overflow-hidden"><div class="h-full bg-blush rounded-full" style="width:${qPct}%"></div></div></div>
+          </div>
+          <div class="soft-card p-5 text-center">
+            <div class="flex justify-center gap-2 mb-3">
+              <button onclick="setTimerMode(25)" class="px-3 py-1 rounded-full text-xs font-semibold ${state.timer.mode === 25 ? 'bg-wine text-white' : 'bg-bgBase text-taupe'}">Pomodoro 25m</button>
+              <button onclick="setTimerMode(50)" class="px-3 py-1 rounded-full text-xs font-semibold ${state.timer.mode === 50 ? 'bg-wine text-white' : 'bg-bgBase text-taupe'}">Bloco 50m</button>
+              <button onclick="setTimerMode(0)" class="px-3 py-1 rounded-full text-xs font-semibold ${state.timer.mode === 0 ? 'bg-wine text-white' : 'bg-bgBase text-taupe'}">Livre</button>
+            </div>
+            <div id="timerDisplay" class="text-4xl font-bold text-wine tracking-wider my-2">${String(Math.floor(base / 60)).padStart(2, '0')}:${String(base % 60).padStart(2, '0')}</div>
+            <div class="flex justify-center gap-2 mt-3">
+              <button onclick="toggleTimer()" class="px-5 py-2 rounded-full bg-wine text-white text-xs font-semibold">${state.timer.running ? 'Pausar' : 'Iniciar'}</button>
+              <button onclick="resetTimer()" class="px-4 py-2 rounded-full bg-bgBase text-taupe text-xs font-semibold">Zerar</button>
+              <button onclick="saveTimerToSession()" class="px-4 py-2 rounded-full bg-blushSoft text-wine text-xs font-semibold">Salvar sessão</button>
+            </div>
+          </div>
+          <div class="soft-card p-5">
+            <div class="flex items-center justify-between mb-3"><h2 class="text-base font-semibold text-ink">Sessões & Questões</h2><button onclick="openAddSessionModal()" class="px-3.5 py-1.5 rounded-full bg-wine text-white text-xs font-semibold">+ Registrar</button></div>
+            <div class="space-y-2.5">${st.sessions.slice().reverse().map(s => `<div class="p-3.5 rounded-2xl bg-bgBase flex items-center justify-between gap-2"><div><div class="text-sm font-semibold text-ink">${escapeHtml(s.subject)}</div><div class="text-xs text-taupe">${s.type} • ${formatMinutes(s.minutes)} ${s.questions ? `• ${s.correct}/${s.questions} (${Math.round((s.correct / s.questions) * 100)}%)` : ''}</div></div><button onclick="deleteSession('${s.id}')" class="text-taupe hover:text-wine px-2">×</button></div>`).join('')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setTimerMode(m) { clearInterval(state.timer.intervalId); state.timer.running = false; state.timer.mode = m; state.timer.secondsLeft = m * 60; state.timer.elapsed = 0; render(); }
+    function toggleTimer() {
+      if (state.timer.running) { clearInterval(state.timer.intervalId); state.timer.running = false; render(); return; }
+      state.timer.running = true;
+      state.timer.intervalId = setInterval(() => {
+        state.timer.elapsed++;
+        if (state.timer.mode > 0) {
+          state.timer.secondsLeft = Math.max(0, state.timer.secondsLeft - 1);
+          if (state.timer.secondsLeft === 0) { clearInterval(state.timer.intervalId); state.timer.running = false; showToast('Tempo concluído!'); }
+        }
+        const el = document.getElementById('timerDisplay');
+        if (el) { const base = state.timer.mode > 0 ? state.timer.secondsLeft : state.timer.elapsed; el.textContent = `${String(Math.floor(base / 60)).padStart(2, '0')}:${String(base % 60).padStart(2, '0')}`; }
+      }, 1000);
+      render();
+    }
+    function resetTimer() { setTimerMode(state.timer.mode); }
+    function saveTimerToSession() { openAddSessionModal(Math.max(1, Math.round(state.timer.elapsed / 60))); }
+    function openAddSessionModal(prefillMin = 45) {
+      openModal(`
+        <div class="flex items-center justify-between mb-4"><h3 class="text-lg font-semibold text-wine">Registrar Estudo</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-blushSoft text-wine font-bold">×</button></div>
+        <div class="space-y-3">
+          <select id="sessSub" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm">${state.data.pessoal.study.subjects.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
+          <div class="grid grid-cols-2 gap-3"><input id="sessMin" type="number" value="${prefillMin}" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /><select id="sessType" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm">${STUDY_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select></div>
+          <div class="grid grid-cols-2 gap-3"><input id="sessQ" type="number" value="0" placeholder="Questões" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /><input id="sessC" type="number" value="0" placeholder="Acertos" class="w-full p-3 rounded-2xl bg-bgBase border border-blush/25 text-sm" /></div>
+          <button onclick="addSession()" class="w-full py-3 rounded-2xl bg-wine text-white font-semibold">Salvar sessão</button>
+        </div>
+      `);
+    }
+    function addSession() {
+      const q = parseInt(document.getElementById('sessQ').value, 10) || 0, c = Math.min(q, parseInt(document.getElementById('sessC').value, 10) || 0);
+      state.data.pessoal.study.sessions.push({ id: uid(), day: state.selectedDay, subject: document.getElementById('sessSub').value, minutes: parseInt(document.getElementById('sessMin').value, 10) || 30, type: document.getElementById('sessType').value, questions: q, correct: c, wrong: Math.max(0, q - c) });
+      saveData(); closeModal(); render(); showToast('Sessão registrada!');
+    }
+    function deleteSession(id) { state.data.pessoal.study.sessions = state.data.pessoal.study.sessions.filter(s => s.id !== id); saveData(); render(); }
+
+    function getPessoalStats() {
+      let totalTasks = 0, doneTasks = 0;
+      Object.values(state.data.pessoal.tasks || {}).forEach(arr => arr.forEach(t => { totalTasks++; if (t.status === 'done') doneTasks++; }));
+      const bySub = {}; let totalMin = 0, totalQ = 0, totalC = 0;
+      state.data.pessoal.study.sessions.forEach(s => {
+        totalMin += s.minutes || 0; totalQ += s.questions || 0; totalC += s.correct || 0;
+        if (!bySub[s.subject]) bySub[s.subject] = { q: 0, c: 0, min: 0 };
+        bySub[s.subject].q += s.questions || 0; bySub[s.subject].c += s.correct || 0; bySub[s.subject].min += s.minutes || 0;
+      });
+      return { totalTasks, doneTasks, taskPct: totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0, totalMin, totalQ, totalC, accPct: totalQ ? Math.round((totalC / totalQ) * 100) : 0, bySub };
+    }
+
+    function renderPessoalRelatorio() {
+      const s = getPessoalStats();
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.taskPct}%</div><div class="text-[11px] text-taupe mt-0.5">Rotina feita</div></div>
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${(s.totalMin / 60).toFixed(1)}h</div><div class="text-[11px] text-taupe mt-0.5">Estudadas</div></div>
+            <div class="soft-card p-4 text-center"><div class="text-2xl font-bold text-wine">${s.accPct}%</div><div class="text-[11px] text-taupe mt-0.5">${s.totalQ} questões</div></div>
+          </div>
+          <div class="soft-card p-5 space-y-3">
+            <div class="flex items-center justify-between"><h2 class="text-base font-semibold text-wine">Desempenho por Matéria</h2><button onclick="copyPessoalReport()" class="px-3.5 py-1.5 rounded-full bg-blushSoft text-wine text-xs font-semibold">Copiar Resumo</button></div>
+            ${Object.entries(s.bySub).map(([sub, d]) => {
+              const pct = d.q ? Math.round((d.c / d.q) * 100) : 0;
+              return `<div><div class="flex justify-between text-xs mb-1"><span class="font-medium text-ink">${escapeHtml(sub)}</span><span class="text-taupe">${d.c}/${d.q} (${pct}%) • ${formatMinutes(d.min)}</span></div><div class="w-full h-2.5 bg-blushSoft rounded-full overflow-hidden"><div class="h-full ${pct >= 75 ? 'bg-wine' : 'bg-blush'} rounded-full" style="width:${pct}%"></div></div></div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function copyPessoalReport() {
+      const s = getPessoalStats();
+      copyText(`RESUMO SEMANAL — VIDA PESSOAL & ESTUDOS\n• Rotina: ${s.taskPct}%\n• Horas: ${(s.totalMin / 60).toFixed(1)}h\n• Questões: ${s.totalQ} (${s.accPct}% acerto)`);
+    }
+
+    render();
+  </script>
+</body>
+</html>
